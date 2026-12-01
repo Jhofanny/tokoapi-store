@@ -24,7 +24,7 @@ Etalase toko online (statis: HTML + CSS + JS, tanpa framework) yang berjalan di 
 
 ### 📊 Penjual — Dashboard (khusus admin)
 
-Tab **Dashboard** hanya muncul untuk akun `role: admin`.
+Tab **Dashboard** hanya muncul untuk akun `role: admin`. Tab dipisah per peran supaya tidak tercampur: pembeli melihat **Katalog + Pesanan saya**, admin melihat **Katalog + Dashboard** (tanpa Pesanan saya — pesanan pelanggan dikelola lewat Dashboard → Pesanan).
 
 - **Ringkasan** — pendapatan, pesanan dibayar, produk terlaris, pendapatan 14 hari
 - **Produk** — tambah/edit/hapus produk, ubah stok cepat (−/+)

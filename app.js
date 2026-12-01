@@ -691,6 +691,7 @@
   var currentView = 'catalog';
   function showView(name) {
     if (name === 'dashboard' && !isAdmin()) name = 'catalog';
+    if (name === 'orders' && isAdmin()) name = 'dashboard';
     currentView = name;
     show($('catalog-section'), name === 'catalog');
     show($('orders-section'), name === 'orders');
@@ -737,7 +738,9 @@
 
   function renderAdminNav() {
     show($('nav-dashboard'), isAdmin());
+    show($('nav-orders'), !isAdmin());
     if (!isAdmin() && currentView === 'dashboard') showView('catalog');
+    if (isAdmin() && currentView === 'orders') showView('dashboard');
   }
   function switchDashTab(tab) {
     if (!isAdmin()) return;
