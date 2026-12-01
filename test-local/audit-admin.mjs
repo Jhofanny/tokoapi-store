@@ -68,11 +68,10 @@ export default async ({ page, expect, shot, log }) => {
   await measure('dashboard-audit');
   await shot('audit-dash-audit');
 
-  // Pesanan saya (pembeli) sebagai admin juga bisa dibuka
-  await page.getByRole('button', { name: 'Pesanan saya', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Pesanan saya' })).toBeVisible();
-  await measure('pesanan-saya');
-  await shot('audit-pesanan-saya');
+  // Pemisahan tab (2026-12-01): admin TIDAK melihat "Pesanan saya"
+  // (hanya Katalog + Dashboard); tombolnya harus tersembunyi.
+  await expect(page.getByRole('button', { name: 'Pesanan saya', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Dashboard', exact: true })).toBeVisible();
 
   const bad = Object.entries(findings).filter(([, m]) => m.overflowX > 0 || m.brokenImages.length > 0);
   log(JSON.stringify({ findings, overflowAtauGambarRusak: bad.length }, null, 2));
