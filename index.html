@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TokoAPI Store — Belanja kebutuhan harian</title>
+<meta name="description" content="Toko online demo di atas TokoAPI: katalog, keranjang, checkout, dan lacak pesanan. Pembayaran via Tripay Sandbox, tanpa uang sungguhan.">
+<!-- Font Plus Jakarta Sans di-host sendiri di fonts/ (lihat @font-face di
+     styles.css) — tidak ada dependensi eksternal. -->
+<link rel="stylesheet" href="styles.css?v=4">
+</head>
+<body>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="#" id="brand-link" aria-label="TokoAPI Store — ke katalog">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">TokoAPI Store</span>
+        <span class="brand-tag">Toko online · di atas TokoAPI</span>
+      </span>
+    </a>
+    <form class="search-form" id="search-form" role="search">
+      <label class="visually-hidden" for="search-input">Cari produk</label>
+      <input type="search" id="search-input" name="q" placeholder="Cari produk…" autocomplete="off">
+      <button class="btn btn-primary" type="submit">Cari</button>
+    </form>
+    <nav class="header-nav" aria-label="Keranjang belanja">
+      <button class="btn btn-ghost nav-btn cart-btn" type="button" id="cart-btn" aria-label="Buka keranjang belanja">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Keranjang</span>
+        <span class="cart-badge" id="cart-count" hidden>0</span>
+      </button>
+    </nav>
+    <span id="auth-area">
+      <button class="btn btn-primary" type="button" id="login-btn">Masuk</button>
+    </span>
+  </div>
+</header>
+
+<main class="container" id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <h1 id="hero-title">Belanja kebutuhan harian, langsung dari API.</h1>
+      <p class="hero-lead">Katalog, keranjang, checkout, sampai lacak pesanan — semua berjalan di atas TokoAPI yang sudah live. Harga dalam rupiah, stok dicek nyata.</p>
+      <ul class="proof-list">
+        <li>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <span>Bayar via Tripay Sandbox — tanpa uang sungguhan</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <span>Stok dikunci 30 menit saat checkout</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <span>Pesanan bisa dilacak sampai selesai</span>
+        </li>
+      </ul>
+      <button class="btn hero-cta" type="button" id="hero-cta">Belanja sekarang</button>
+    </div>
+    <div class="hero-visual" aria-hidden="true">
+      <img src="images/KPI-002.jpg" alt="">
+    </div>
+  </section>
+
+  <div class="view-tabs" role="group" aria-label="Pilih tampilan">
+    <button class="btn btn-ghost nav-btn is-active" type="button" id="nav-catalog">Katalog</button>
+    <button class="btn btn-ghost nav-btn" type="button" id="nav-orders">Pesanan saya</button>
+    <button class="btn btn-ghost nav-btn" type="button" id="nav-dashboard" hidden>Dashboard</button>
+  </div>
+
+  <section id="catalog-section" aria-labelledby="catalog-title">
+    <div class="section-head">
+      <h2 id="catalog-title">Katalog</h2>
+      <p class="result-count" id="result-count" role="status"></p>
+    </div>
+    <div class="toolbar">
+      <div class="chip-row" id="category-chips" role="group" aria-label="Filter kategori"></div>
+      <label class="sort-label" for="sort-select">Urutkan
+        <select id="sort-select">
+          <option value="terbaru">Terbaru</option>
+          <option value="termurah">Harga termurah</option>
+          <option value="termahal">Harga termahal</option>
+        </select>
+      </label>
+    </div>
+    <div class="catalog-loading" id="catalog-loading" hidden>Memuat produk…</div>
+    <div class="catalog-grid" id="catalog-grid"></div>
+    <div class="empty-state" id="catalog-empty" hidden>
+      <p class="empty-title">Tidak ada produk yang cocok.</p>
+      <p class="empty-text">Coba kata kunci atau kategori lain.</p>
+      <button class="btn btn-ghost" type="button" id="reset-filter-btn">Tampilkan semua produk</button>
+    </div>
+    <div class="error-state" id="catalog-error" hidden>
+      <p class="error-title">Produk tidak bisa dimuat.</p>
+      <p class="error-text" id="catalog-error-text">Periksa koneksi internet, lalu coba lagi.</p>
+      <button class="btn btn-primary" type="button" id="catalog-retry-btn">Coba lagi</button>
+    </div>
+    <nav class="pagination" id="pagination" aria-label="Halaman katalog">
+      <button class="btn btn-ghost" type="button" id="prev-page">Sebelumnya</button>
+      <span class="page-info" id="page-info" role="status"></span>
+      <button class="btn btn-ghost" type="button" id="next-page">Berikutnya</button>
+    </nav>
+  </section>
+
+  <section id="orders-section" aria-labelledby="orders-title" hidden>
+    <div class="section-head">
+      <h2 id="orders-title">Pesanan saya</h2>
+      <button class="btn btn-ghost" type="button" id="back-to-catalog">Kembali ke katalog</button>
+    </div>
+    <div class="orders-loading" id="orders-loading" hidden>Memuat pesanan…</div>
+    <div class="orders-list" id="orders-list"></div>
+    <div class="empty-state" id="orders-empty" hidden>
+      <p class="empty-title">Belum ada pesanan.</p>
+      <p class="empty-text">Pesanan yang kamu buat akan tampil di sini.</p>
+      <button class="btn btn-primary" type="button" id="orders-shop-btn">Mulai belanja</button>
+    </div>
+    <div class="error-state" id="orders-error" hidden>
+      <p class="error-title">Pesanan tidak bisa dimuat.</p>
+      <p class="error-text">Periksa koneksi internet, lalu coba lagi.</p>
+      <button class="btn btn-primary" type="button" id="orders-retry-btn">Coba lagi</button>
+    </div>
+  </section>
+
+  <section id="dashboard-section" aria-labelledby="dashboard-title" hidden>
+    <div class="section-head">
+      <h2 id="dashboard-title">Dashboard penjual</h2>
+      <p class="dash-note">Hanya terlihat oleh akun admin.</p>
+    </div>
+    <div class="tab-row dash-tabs" role="tablist" aria-label="Bagian dashboard">
+      <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" id="dash-tab-report">Ringkasan</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" id="dash-tab-products">Produk</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" id="dash-tab-orders">Pesanan</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" id="dash-tab-audit">Audit log</button>
+    </div>
+
+    <div id="dash-panel-report" role="tabpanel" aria-label="Ringkasan penjualan">
+      <div class="dash-loading" id="dash-report-loading" hidden>Memuat laporan…</div>
+      <div class="stat-grid" id="dash-stats"></div>
+      <h3 class="dash-subhead">Pendapatan per hari</h3>
+      <div class="kv-list" id="dash-per-day"></div>
+      <div class="empty-state" id="dash-per-day-empty" hidden>
+        <p class="empty-title">Belum ada penjualan.</p>
+        <p class="empty-text">Pendapatan dari pesanan yang sudah dibayar akan tampil di sini.</p>
+      </div>
+      <h3 class="dash-subhead">Produk terlaris</h3>
+      <div class="kv-list" id="dash-top-products"></div>
+      <div class="empty-state" id="dash-top-empty" hidden>
+        <p class="empty-title">Belum ada produk terjual.</p>
+        <p class="empty-text">Produk yang terjual akan tampil di sini.</p>
+      </div>
+      <div class="error-state" id="dash-report-error" hidden>
+        <p class="error-title">Laporan tidak bisa dimuat.</p>
+        <p class="error-text">Periksa koneksi internet, lalu coba lagi.</p>
+        <button class="btn btn-primary" type="button" id="dash-report-retry-btn">Coba lagi</button>
+      </div>
+    </div>
+
+    <div id="dash-panel-products" role="tabpanel" aria-label="Kelola produk" hidden>
+      <div class="dash-actions">
+        <button class="btn btn-primary" type="button" id="dash-add-product-btn">Tambah produk</button>
+      </div>
+      <div class="dash-loading" id="dash-products-loading" hidden>Memuat produk…</div>
+      <div class="dash-list" id="dash-products-list"></div>
+      <div class="empty-state" id="dash-products-empty" hidden>
+        <p class="empty-title">Belum ada produk.</p>
+        <p class="empty-text">Tambah produk pertama untuk mulai berjualan.</p>
+      </div>
+      <div class="error-state" id="dash-products-error" hidden>
+        <p class="error-title">Produk tidak bisa dimuat.</p>
+        <p class="error-text">Periksa koneksi internet, lalu coba lagi.</p>
+        <button class="btn btn-primary" type="button" id="dash-products-retry-btn">Coba lagi</button>
+      </div>
+    </div>
+
+    <div id="dash-panel-orders" role="tabpanel" aria-label="Kelola pesanan" hidden>
+      <div class="chip-row" id="dash-order-chips" role="group" aria-label="Filter status pesanan"></div>
+      <div class="dash-loading" id="dash-orders-loading" hidden>Memuat pesanan…</div>
+      <div class="orders-list" id="dash-orders-list"></div>
+      <div class="empty-state" id="dash-orders-empty" hidden>
+        <p class="empty-title">Belum ada pesanan.</p>
+        <p class="empty-text">Pesanan dengan status ini belum ada.</p>
+      </div>
+      <div class="error-state" id="dash-orders-error" hidden>
+        <p class="error-title">Pesanan tidak bisa dimuat.</p>
+        <p class="error-text">Periksa koneksi internet, lalu coba lagi.</p>
+        <button class="btn btn-primary" type="button" id="dash-orders-retry-btn">Coba lagi</button>
+      </div>
+      <nav class="pagination" id="dash-orders-pagination" aria-label="Halaman pesanan admin">
+        <button class="btn btn-ghost" type="button" id="dash-orders-prev">Sebelumnya</button>
+        <span class="page-info" id="dash-orders-page-info" role="status"></span>
+        <button class="btn btn-ghost" type="button" id="dash-orders-next">Berikutnya</button>
+      </nav>
+    </div>
+
+    <div id="dash-panel-audit" role="tabpanel" aria-label="Audit log" hidden>
+      <p class="dash-note">100 aktivitas terbaru.</p>
+      <div class="dash-loading" id="dash-audit-loading" hidden>Memuat audit log…</div>
+      <div class="dash-list" id="dash-audit-list"></div>
+      <div class="empty-state" id="dash-audit-empty" hidden>
+        <p class="empty-title">Belum ada aktivitas.</p>
+        <p class="empty-text">Aktivitas admin dan pembayaran akan tercatat di sini.</p>
+      </div>
+      <div class="error-state" id="dash-audit-error" hidden>
+        <p class="error-title">Audit log tidak bisa dimuat.</p>
+        <p class="error-text">Periksa koneksi internet, lalu coba lagi.</p>
+        <button class="btn btn-primary" type="button" id="dash-audit-retry-btn">Coba lagi</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside class="cart-drawer" id="cart-drawer" aria-label="Keranjang belanja" aria-hidden="true" inert>
+  <div class="drawer-head">
+    <h2>Keranjang</h2>
+    <button class="btn btn-ghost icon-btn" type="button" id="cart-close" aria-label="Tutup keranjang">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="cart-loading" id="cart-loading" hidden>Memuat keranjang…</div>
+    <ul class="cart-items" id="cart-items"></ul>
+    <div class="empty-state" id="cart-empty" hidden>
+      <p class="empty-title">Keranjang masih kosong.</p>
+      <p class="empty-text">Tambah produk dari katalog untuk mulai belanja.</p>
+      <button class="btn btn-primary" type="button" id="cart-shop-btn">Lihat katalog</button>
+    </div>
+    <div class="error-state" id="cart-error" hidden>
+      <p class="error-title">Keranjang tidak bisa dimuat.</p>
+      <p class="error-text">Periksa koneksi internet, lalu coba lagi.</p>
+      <button class="btn btn-primary" type="button" id="cart-retry-btn">Coba lagi</button>
+    </div>
+  </div>
+  <div class="drawer-foot" id="cart-foot" hidden>
+    <div class="cart-total-row"><span>Total</span><strong id="cart-total">Rp0</strong></div>
+    <button class="btn btn-primary btn-block" type="button" id="checkout-btn">Checkout</button>
+    <p class="drawer-note">Checkout membuat pesanan dan mengunci stok selama 30 menit.</p>
+  </div>
+</aside>
+<div class="drawer-overlay" id="drawer-overlay" hidden></div>
+
+<dialog class="dialog" id="product-dialog" aria-labelledby="pd-name">
+  <div class="dialog-body">
+    <button class="btn btn-ghost icon-btn dialog-close" type="button" data-close aria-label="Tutup detail produk">✕</button>
+    <div class="pd-tile" id="pd-tile" aria-hidden="true"></div>
+    <h2 id="pd-name"></h2>
+    <p class="pd-meta"><span id="pd-category"></span> · <span id="pd-stock"></span></p>
+    <p class="pd-price" id="pd-price"></p>
+    <p class="pd-desc" id="pd-desc"></p>
+    <div class="qty-row">
+      <span id="pd-qty-label">Jumlah</span>
+      <div class="stepper" role="group" aria-labelledby="pd-qty-label">
+        <button class="btn btn-ghost stepper-btn" type="button" id="pd-qty-minus" aria-label="Kurangi jumlah">−</button>
+        <span class="stepper-value" id="pd-qty-value" aria-live="polite">1</span>
+        <button class="btn btn-ghost stepper-btn" type="button" id="pd-qty-plus" aria-label="Tambah jumlah">+</button>
+      </div>
+    </div>
+    <p class="field-error" id="pd-error" role="alert" hidden></p>
+    <button class="btn btn-primary btn-block" type="button" id="pd-add">Tambah ke keranjang</button>
+  </div>
+</dialog>
+
+<dialog class="dialog dialog-narrow" id="auth-dialog" aria-labelledby="auth-title">
+  <div class="dialog-body">
+    <button class="btn btn-ghost icon-btn dialog-close" type="button" data-close aria-label="Tutup masuk atau daftar">✕</button>
+    <h2 id="auth-title">Masuk ke TokoAPI Store</h2>
+    <p class="dialog-lead" id="auth-lead">Masuk untuk berbelanja, atau daftar akun baru.</p>
+    <div class="tab-row" role="tablist" aria-label="Pilih masuk atau daftar">
+      <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" id="tab-login">Masuk</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" id="tab-register">Daftar</button>
+    </div>
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label for="login-email">Email</label>
+        <input type="email" id="login-email" name="email" required autocomplete="email" placeholder="nama@email.com">
+      </div>
+      <div class="field">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="Password">
+      </div>
+      <p class="field-error" id="login-error" role="alert" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+    </form>
+    <form id="register-form" hidden novalidate>
+      <div class="field">
+        <label for="reg-name">Nama</label>
+        <input type="text" id="reg-name" name="name" required autocomplete="name" maxlength="120" placeholder="Nama kamu">
+      </div>
+      <div class="field">
+        <label for="reg-email">Email</label>
+        <input type="email" id="reg-email" name="email" required autocomplete="email" placeholder="nama@email.com">
+      </div>
+      <div class="field">
+        <label for="reg-password">Password</label>
+        <input type="password" id="reg-password" name="password" required autocomplete="new-password" minlength="8" maxlength="128" placeholder="Minimal 8 karakter">
+      </div>
+      <p class="field-error" id="register-error" role="alert" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit">Buat akun</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="order-dialog" aria-labelledby="od-title">
+  <div class="dialog-body">
+    <button class="btn btn-ghost icon-btn dialog-close" type="button" data-close aria-label="Tutup detail pesanan">✕</button>
+    <h2 id="od-title">Pesanan</h2>
+    <p class="od-meta"><span id="od-status" class="status-badge"></span> <span id="od-date"></span></p>
+    <ul class="od-items" id="od-items"></ul>
+    <div class="od-total-row"><span>Total</span><strong id="od-total">Rp0</strong></div>
+    <div class="od-expiry" id="od-expiry" hidden>
+      <p>Sisa waktu bayar: <strong id="od-countdown">30:00</strong></p>
+      <p class="od-note">Stok dikunci sampai batas waktu ini. Kalau lewat, pesanan kedaluwarsa dan stok kembali.</p>
+    </div>
+    <div class="od-pay" id="od-pay" hidden>
+      <p class="od-pay-title">Bayar via Tripay Sandbox — tanpa uang sungguhan</p>
+      <div id="od-methods" role="group" aria-label="Pilih metode pembayaran"></div>
+      <button class="btn btn-primary btn-block" type="button" id="od-pay-create" disabled>Buat instruksi bayar</button>
+      <div id="od-payinfo" hidden>
+        <div class="od-payinfo-head">
+          <strong id="od-pi-method"></strong>
+          <span id="od-pi-amount"></span>
+        </div>
+        <div id="od-pi-qr" hidden>
+          <img id="od-qr-img" alt="Kode QR pembayaran" width="220" height="220">
+          <p class="od-note">Scan dengan aplikasi pembayaran apa saja.</p>
+        </div>
+        <div id="od-pi-code" hidden>
+          <p class="od-note" id="od-pi-code-label">Kode bayar</p>
+          <p class="od-paycode"><code id="od-paycode"></code></p>
+          <button class="btn btn-ghost" type="button" id="od-copy-code">Salin kode</button>
+        </div>
+        <div id="od-pi-redirect" hidden>
+          <a class="btn btn-primary btn-block" id="od-checkout-link" href="#" target="_blank" rel="noopener">Lanjutkan pembayaran</a>
+          <p class="od-note">Kamu akan dibuka ke halaman Tripay untuk menyelesaikan pembayaran.</p>
+        </div>
+        <ol class="od-steps" id="od-steps"></ol>
+        <p class="od-note" id="od-pi-expiry"></p>
+        <div class="od-pay-btns">
+          <button class="btn btn-primary" type="button" id="od-check-status">Cek status</button>
+          <button class="btn btn-ghost" type="button" id="od-change-method">Ganti metode</button>
+        </div>
+        <p class="od-note">Status diperiksa otomatis tiap 10 detik. Begitu dibayar, pesanan berubah jadi Dibayar.</p>
+      </div>
+    </div>
+    <p class="field-error" id="od-error" role="alert" hidden></p>
+    <div class="od-actions">
+      <button class="btn btn-ghost" type="button" id="od-view-orders">Lihat pesanan saya</button>
+      <button class="btn btn-primary" type="button" id="od-continue">Lanjut belanja</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog dialog-narrow" id="product-form-dialog" aria-labelledby="pf-title">
+  <div class="dialog-body">
+    <button class="btn btn-ghost icon-btn dialog-close" type="button" data-close aria-label="Tutup formulir produk">✕</button>
+    <h2 id="pf-title">Tambah produk</h2>
+    <p class="dialog-lead">Isi detail produk. SKU harus unik.</p>
+    <form id="product-form" novalidate>
+      <div class="field">
+        <label for="pf-sku">SKU</label>
+        <input type="text" id="pf-sku" name="sku" required maxlength="50" placeholder="cth. KPI-001">
+      </div>
+      <div class="field">
+        <label for="pf-name">Nama produk</label>
+        <input type="text" id="pf-name" name="name" required maxlength="200" placeholder="cth. Kopi Arabika 250g">
+      </div>
+      <div class="field">
+        <label for="pf-category">Kategori</label>
+        <input type="text" id="pf-category" name="category" maxlength="80" placeholder="cth. minuman">
+      </div>
+      <div class="field">
+        <label for="pf-price">Harga (Rp)</label>
+        <input type="number" id="pf-price" name="price" required min="1" step="1" inputmode="numeric" placeholder="45000">
+      </div>
+      <div class="field">
+        <label for="pf-stock">Stok</label>
+        <input type="number" id="pf-stock" name="stock" required min="0" step="1" inputmode="numeric" placeholder="10">
+      </div>
+      <div class="field">
+        <label for="pf-desc">Deskripsi</label>
+        <textarea id="pf-desc" name="description" rows="3" maxlength="2000" placeholder="Deskripsi singkat produk"></textarea>
+      </div>
+      <p class="field-error" id="pf-error" role="alert" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit" id="pf-submit">Simpan produk</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="admin-order-dialog" aria-labelledby="ao-title">
+  <div class="dialog-body">
+    <button class="btn btn-ghost icon-btn dialog-close" type="button" data-close aria-label="Tutup detail pesanan">✕</button>
+    <h2 id="ao-title">Pesanan</h2>
+    <p class="od-meta"><span id="ao-status" class="status-badge"></span> <span id="ao-date"></span></p>
+    <p class="od-meta"><span id="ao-buyer"></span> <span id="ao-payment"></span></p>
+    <ul class="od-items" id="ao-items"></ul>
+    <div class="od-total-row"><span>Total</span><strong id="ao-total">Rp0</strong></div>
+    <p class="od-note" id="ao-ref"></p>
+    <p class="field-error" id="ao-error" role="alert" hidden></p>
+    <div class="od-actions" id="ao-actions"></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <p><strong>TokoAPI Store</strong> — etalase demo di atas <a href="https://tokoapi.meyzel.my.id/" target="_blank" rel="noopener">TokoAPI</a>. Pembayaran di sini via Tripay Sandbox: bukan uang sungguhan, tidak ada uang yang berpindah.</p>
+    <p class="footer-note">Harga dalam rupiah. Stok dicek dan dikunci oleh API saat checkout.</p>
+  </div>
+</footer>
+
+<script src="app.js?v=4"></script>
+</body>
+</html>
