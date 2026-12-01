@@ -1,0 +1,48 @@
+--- a/app.js
++++ b/app.js
+@@ -168,21 +168,31 @@
+     try { data = await res.json(); } catch (e) { data = null; }
+     return { status: res.status, ok: res.ok, data: data };
+   }
++  var refreshPromise = null;
+   async function refreshAccess() {
+-    var rt = getRefresh();
+-    if (!rt) return false;
+-    try {
+-      var res = await fetch(API_BASE + '/api/auth/refresh', {
+-        method: 'POST',
+-        headers: { 'Content-Type': 'application/json' },
+-        body: JSON.stringify({ refresh_token: rt })
+-      });
+-      if (!res.ok) return false;
+-      var data = await res.json();
+-      accessToken = data.access_token;
+-      try { localStorage.setItem(LS_REFRESH, data.refresh_token); } catch (e) {}
+-      return true;
+-    } catch (e) { return false; }
++    /* Satu refresh yang sedang jalan dipakai bersama semua pemanggil:
++       dua request yang bersamaan 401 tidak boleh memakai refresh token
++       yang sama dua kali (server menganggap pemakaian kedua sebagai
++       reuse -> mencabut semua token dan memaksa logout). */
++    if (refreshPromise) return refreshPromise;
++    refreshPromise = (async function () {
++      var rt = getRefresh();
++      if (!rt) return false;
++      try {
++        var res = await fetch(API_BASE + '/api/auth/refresh', {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json' },
++          body: JSON.stringify({ refresh_token: rt })
++        });
++        if (!res.ok) return false;
++        var data = await res.json();
++        accessToken = data.access_token;
++        try { localStorage.setItem(LS_REFRESH, data.refresh_token); } catch (e) {}
++        return true;
++      } catch (e) { return false; }
++    })();
++    try { return await refreshPromise; }
++    finally { refreshPromise = null; }
+   }
+   async function api(path, opts) {
+     var r;

@@ -59,4 +59,68 @@ Uji serangan (lokal, Playwright, DB tes):
 - Live API (2026-12-01 ~19:38 WIB): tanpa login 3× 401; pembeli tes `audit1796128678@test.local` (id 11) 3× 403 di endpoint admin, 2× 403 di pesanan orang lain, 200 di pesanan sendiri.
 - Lokal (Playwright, desktop): `test-local/probe-attack-nav-xss.mjs` — 7/7 asersi lolos, 0 console/page/HTTP error. Probe pemisahan tab `probe-nav-split.mjs` — 5/5 asersi lolos (mobile + desktop).
 
+## Lanjutan — audit mendalam webhook Tripay + manajemen token (2026-12-01 ~19:55 WIB)
+
+Ruang lingkup lanjutan ini (atas permintaan user, "oke coba"): menelusuri alur
+webhook Tripay dan manajemen token dari ujung ke ujung di kode, tanpa payload
+serangan ke live. Metode: baca kode (`routes.py`, `auth.py`, `app.js`),
+bukan pola saja.
+
+### Webhook Tripay — BERSIH, 0 temuan
+
+- **Signature** dihitung dari body MENTAH (`request.get_data()`), `hmac.compare_digest`,
+  HMAC-SHA256 dengan private key — bukan `json.dumps` ulang (perangkap klasik ini
+  sudah dihindari, ada komentarnya di kode). Event harus `payment_status`.
+- **Jumlah dicek**: `total_amount` harus sama dengan `total pesanan + fee_customer`
+  (Decimal), jadi callback dengan jumlah yang diubah ditolak 400.
+- **Idempotensi**: pesanan yang sudah final dibalas `{"success": true}` agar Tripay
+  berhenti retry; transisi status memakai `_claim_order_status` (compare-and-swap
+  satu statement SQL) sehingga dua notifikasi bersamaan tidak mengembalikan stok 2x.
+- **merchant_ref** diurai ketat (`TOKO-<id>-<ts>`, 3 segmen, id harus integer).
+- **Fail-secure**: key belum di-set → 503; rate limit 30/900 per IP sebelum signature
+  diperiksa. Reference callback memang TIDAK harus sama dengan `payment_ref`
+  tersimpan (retry bayar membuat reference baru) — yang mengikat adalah
+  merchant_ref + jumlah + signature, dan signature butuh private key.
+- Catatan (bukan temuan): kalau pembeli membayar dua reference berbeda untuk
+  pesanan yang sama, yang kedua diabaikan setelah pesanan dibayar — uangnya tetap
+  masuk Tripay dan perlu rekonsiliasi manual di dashboard Tripay.
+
+### Manajemen token — 1 temuan LOW + 1 observasi
+
+**[LOW] Balapan refresh bisa membuat user ter-logout sendiri** — `app.js` tidak
+mengunci refresh: dua request yang bersamaan mendapat 401 "token kedaluwarsa"
+(paling mungkin saat access token 15 menit baru saja habis) masing-masing memanggil
+`refreshAccess()` dengan refresh token yang sama. Refresh pertama berhasil dan
+merotasi token; refresh kedua memakai token lama yang sudah dicabut → server
+menganggapnya **reuse (indikasi pencurian)** dan mencabut SEMUA refresh token user
+(`routes.py:refresh`, `revoke_all_refresh_tokens`) → sesi hilang, user harus login
+ulang. Ini gagal aman (bukan celah keamanan), dampaknya hanya kenyamanan.
+**Perbaikan ada di `refresh-lock.patch`** (satu promise refresh yang dipakai bersama
+semua pemanggil, `node --check` lolos) — patch HANYA ditawarkan untuk direview,
+belum diterapkan.
+
+**[Info] Tampilan tab Dashboard mengikuti role yang di-cache di `localStorage`.**
+`isAdmin()` membaca `currentUser.role` dari `LS_USER`, jadi user biasa bisa
+memunculkan tab Dashboard dengan mengedit localStorage. Bukan eskalasi hak:
+semua data dashboard diambil dari endpoint admin yang ditegakkan server
+(`@admin_required`, role dari DB — live 403 sudah dibuktikan). Tidak perlu
+perbaikan; penguatan opsional: cek ulang role lewat `/api/me` saat dashboard dibuka.
+
+**Yang terverifikasi aman di alur token:**
+- Access 15 menit, refresh 7 hari, HS256; refresh dirotasi tiap pemakaian dan
+  jti-nya tercatat di DB (tanpa baris DB, refresh ditolak).
+- Reuse detection: refresh token yang sudah dicabut dipakai lagi → semua token
+  user dicabut.
+- Logout mencabut refresh token yang bersangkutan (idempotent, 200 walau sudah
+  dicabut) dan storefront selalu membersihkan local storage walau panggilan
+  logout gagal jaringan.
+- Klaim `role` di dalam token TIDAK pernah dipakai untuk otorisasi — `admin_required`
+  membaca role dari DB.
+- Login memakai hash dummy untuk email yang tidak ada (timing tidak membocorkan
+  keberadaan email); refresh di-rate-limit 30/900 per IP; auth memakai header
+  Bearer, bukan cookie (tidak ada vektor CSRF).
+- Batasan yang diterima (sudah dicatat): access token tetap berlaku sampai
+  15 menit setelah logout (tanpa denylist — sifat JWT stateless); logout hanya
+  mencabut token perangkat itu, bukan semua perangkat.
+
 > Audit bersih bukan bukti tidak ada celah sama sekali — ini satu putaran pemeriksaan atas ruang lingkup di atas, bukan jaminan mutlak.
