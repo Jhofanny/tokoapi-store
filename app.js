@@ -297,8 +297,11 @@
       badge.setAttribute('aria-hidden', 'true');
       card.appendChild(badge);
       card.appendChild(el('span', 'product-name', p.name));
-      var meta = el('span', 'product-meta', (p.category || 'Umum') + ' · ' + (p.stock > 0 ? 'Stok ' + p.stock : 'Stok habis'));
-      if (p.stock <= 0) meta.classList.add('stock-out');
+      var meta = el('span', 'product-meta');
+      meta.appendChild(document.createTextNode((p.category || 'Umum') + ' · '));
+      var stockEl = el('span', 'product-stock', p.stock > 0 ? 'Stok ' + p.stock : 'Stok habis');
+      if (p.stock <= 0) stockEl.classList.add('stock-out');
+      meta.appendChild(stockEl);
       card.appendChild(meta);
       var foot = el('span', 'product-foot');
       foot.appendChild(el('span', 'product-price', rp(p.price)));
