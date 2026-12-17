@@ -1234,3 +1234,39 @@
     }
   })();
 })();
+
+/* Animasi rombak v8 — reveal saat scroll, header shadow, badge pop.
+   Terpisah dari logika toko; tanpa JS konten tetap utuh (.rv hanya
+   disembunyikan bila kelas .js terpasang). */
+(function () {
+  'use strict';
+  document.documentElement.classList.add('js');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var items = document.querySelectorAll('.rv');
+  if (reduced || !('IntersectionObserver' in window)) {
+    items.forEach(function (n) { n.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    items.forEach(function (n) { io.observe(n); });
+    /* Pengaman: apa pun yang belum terlihat setelah 2,5 dtk ditampilkan. */
+    setTimeout(function () { items.forEach(function (n) { n.classList.add('in'); }); }, 2500);
+  }
+  var header = document.querySelector('.site-header');
+  if (header) {
+    var onScroll = function () { header.classList.toggle('scrolled', window.scrollY > 8); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+  var badge = document.getElementById('cart-count');
+  if (badge && 'MutationObserver' in window && !reduced) {
+    new MutationObserver(function () {
+      badge.classList.remove('pop');
+      void badge.offsetWidth;
+      badge.classList.add('pop');
+    }).observe(badge, { childList: true, characterData: true, subtree: true });
+  }
+})();

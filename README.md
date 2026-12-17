@@ -11,6 +11,8 @@ Etalase toko online (statis: HTML + CSS + JS, tanpa framework) yang berjalan di 
 
 **Coba langsung: [tokoapi.meyzel.my.id/toko/](https://tokoapi.meyzel.my.id/toko/)** — daftar akun, beli, bayar pakai QRIS Sandbox (tanpa uang sungguhan), lacak pesanan sampai selesai.
 
+> **Rombak total 2026-12-18 — “Dapur Pilihan”:** ivory + pine + ocher, hero kolase foto, marquee kategori, animasi stagger/marquee/float (hormati `prefers-reduced-motion`), drawer & dialog baru, halaman docs API ikut dirombak. Cache-bust `styles.css?v=11`.
+
 ## Fitur
 
 ### 🛒 Pembeli
