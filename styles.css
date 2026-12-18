@@ -312,7 +312,7 @@ p{margin:0 0 12px}a{color:var(--accent-ink)}button{font:inherit;color:inherit}
 .view-tabs{width:100%}.view-tabs .nav-btn{flex:1;min-width:0;padding:10px 6px;font-size:14px;white-space:nowrap}
 .catalog-grid{grid-template-columns:repeat(2,1fr);gap:12px}
 .product-name{font-size:15px;padding:13px 13px 0;min-height:calc(1.32em * 2 + 13px)}
-.product-meta{padding:3px 13px 0;font-size:12.5px}
+.product-meta{padding:3px 13px 0;font-size:12.5px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
 .product-foot{flex-direction:column;align-items:stretch;padding:11px 13px 14px;gap:9px}
 .product-foot .btn{width:100%}
 .product-price{font-size:16.5px}
